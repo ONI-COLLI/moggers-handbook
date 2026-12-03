@@ -223,6 +223,12 @@ a.tag:hover { color: var(--fg); border-color: var(--slot-hi); }
 .orbit button:hover { border-color: var(--slot-hi); }
 .hint3d { position: absolute; left: 10px; bottom: 8px; font: 12px var(--font-display); color: #ffffff70; letter-spacing: .04em; pointer-events: none; }
 .drops { position: absolute; inset: 0; pointer-events: none; }
+.tip { position: absolute; left: 10px; top: 10px; max-width: min(52%, 400px); display: grid; gap: 4px; padding: 8px 10px; background: #000000b0; border: 2px solid #ffffff1f; font-size: 13px; line-height: 1.35; color: #e8e8e8; pointer-events: none; }
+.tip b { font: 15px/1.25 var(--font-display); color: var(--fg); letter-spacing: .03em; }
+.tip .wait { color: #e0b44c; font: 12px var(--font-display); letter-spacing: .04em; }
+.tip .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; pointer-events: auto; }
+.tip .row a, .tip .row span.row { display: inline-flex; gap: 6px; align-items: center; padding: 2px 8px 2px 2px; border: 1px solid #ffffff24; background: #1b1b1bd0; color: var(--fg); text-decoration: none; font-size: 12px; }
+.tip .slot { width: 26px; height: 26px; }
 .drops .slot { position: absolute; width: 34px; height: 34px; background: #1b1b1be0; animation: drop 1.6s ease-in infinite; }
 @keyframes drop { 0% { transform: translate(-50%, -150%); opacity: 0; } 15% { opacity: 1; } 70% { transform: translate(-50%, -40%); opacity: 1; } 100% { transform: translate(-50%, 10%); opacity: 0; } }
 .noscene { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; }
@@ -322,8 +328,8 @@ dialog.modal .mhead { display: flex; justify-content: space-between; align-items
 </div>
 <dialog class="modal" id="modal"></dialog>
 
-<script>window.HANDBOOK_BUILD = "8427698be3";</script>
-<script src="viewer.js?v=8427698be3"></script>
+<script>window.HANDBOOK_BUILD = "abf15e8e83";</script>
+<script src="viewer.js?v=abf15e8e83"></script>
 <script>
 "use strict";
 const view = document.getElementById("view");
@@ -449,54 +455,34 @@ function processList(process) {
 
 function processViewer(section, process) {
   if (!process.some((s) => s.scene && section.scenes?.[s.scene])) return processList(process);
-  let viewer = null, step = 0, sceneKey = null, timer = 0;
+  let viewer = null, step = 0, sceneKey = null;
   const total = process.length;
   const drops = el("div", { class: "drops", "aria-hidden": "true" });
-  const blank = el("div", { class: "noscene" });
-  const stage = el("div", { class: "stage" }, drops, blank, orbit(() => viewer));
-  const count = el("span", { class: "count", "aria-live": "polite" });
-  const name = el("h3");
-  const text = el("p");
-  const chips = el("div", { class: "chips" });
-  const load = el("div", { class: "load" });
-  const prev = el("button", { type: "button", class: "btn", onclick: () => { stop(); go(step - 1); } }, "← Назад");
-  const next = el("button", { type: "button", class: "btn primary", onclick: () => { stop(); go(step + 1); } }, "Далее →");
-  const play = el("button", { type: "button", class: "btn", onclick: () => (timer ? stop() : start()) }, "▶ Показать всё");
-  const buttons = process.map((s, i) => el("li", {}, el("button", { type: "button", onclick: () => { stop(); go(i); } },
+  /* The hint sits on the canvas like the brewer's watch caption: what to do and what to put in. */
+  const tip = el("div", { class: "tip", "aria-live": "polite" });
+  const stage = el("div", { class: "stage" }, drops, orbit(() => viewer), tip);
+  const buttons = process.map((s, i) => el("li", {}, el("button", { type: "button", onclick: () => go(i) },
     el("span", { class: "n" }, String(i + 1)), el("span", { class: "t" }, s.title), el("span", { class: "w" }, s.wait || ""))));
   const timeline = el("ol", { class: "timeline" }, buttons);
   timeline.style.position = "relative";
-
-  function start() { if (step === total - 1) go(0); play.textContent = "❚❚ Пауза"; timer = setInterval(() => { if (step >= total - 1) stop(); else go(step + 1); }, 3800); }
-  function stop() { clearInterval(timer); timer = 0; play.textContent = "▶ Показать всё"; }
 
   function placeDrops(x, y) { drops.style.setProperty("--x", x + "px"); for (const [i, d] of [...drops.children].entries()) { d.style.left = (x + (i - (drops.children.length - 1) / 2) * 38) + "px"; d.style.top = y + "px"; } }
 
   function go(n) {
     step = Math.max(0, Math.min(total - 1, n));
     const s = process[step];
-    count.textContent = `Шаг ${step + 1} из ${total}`;
-    name.textContent = s.title;
-    text.textContent = s.text || "";
-    text.hidden = !s.text;
-    chips.replaceChildren(...[
-      s.wait ? el("span", { class: "wait", title: "Сколько ждать перед этим шагом" }, "⏱ ждать " + s.wait) : null,
-      s.setting ? el("span", { class: "set" }, s.setting) : null].filter(Boolean));
-    chips.hidden = !chips.children.length;
-    load.replaceChildren(...(s.items || []).map((it) => slotRow(it, true)));
-    load.hidden = !(s.items || []).length;
-    prev.disabled = step === 0; next.disabled = step === total - 1;
+    const things = s.items || [];
+    tip.replaceChildren(...[
+      el("b", {}, `${step + 1}/${total} · ${s.title}`),
+      s.setting && s.setting !== s.title ? el("span", {}, s.setting) : null,
+      s.text ? el("span", {}, s.text) : null,
+      s.wait ? el("span", { class: "wait" }, "⏱ ждать " + s.wait) : null,
+      things.length ? el("div", { class: "row" }, things.map((it) => slotRow(it, true))) : null].filter(Boolean));
     buttons.forEach((b, i) => (i === step ? b.firstChild.setAttribute("aria-current", "step") : b.firstChild.removeAttribute("aria-current")));
     const row = buttons[step];
     if (row.offsetTop < timeline.scrollTop || row.offsetTop + row.offsetHeight > timeline.scrollTop + timeline.clientHeight) timeline.scrollTop = row.offsetTop - timeline.clientHeight / 3;
     const scene = s.scene && section.scenes?.[s.scene];
-    blank.hidden = !!scene;
-    drops.replaceChildren(...(scene && s.focus ? (s.items || []).slice(0, 4).map((it) => { const d = slot(it.icon || items.get(it.ref)?.item.icon); d.style.animationDelay = (Math.random() * 0.4).toFixed(2) + "s"; return d; }) : []));
-    if (!scene) {
-      blank.replaceChildren(...[
-        (s.items || []).length ? el("div", { class: "row" }, (s.items || []).map((it) => slot(it.icon || items.get(it.ref)?.item.icon, 56, it.count))) : null,
-        el("p", {}, s.setting || s.title)].filter(Boolean));
-    }
+    drops.replaceChildren(...(scene && s.focus ? things.slice(0, 4).map((it) => { const d = slot(it.icon || items.get(it.ref)?.item.icon); d.style.animationDelay = (Math.random() * 0.4).toFixed(2) + "s"; return d; }) : []));
     const canvas = stage.querySelector("canvas");
     if (canvas) canvas.hidden = !scene;
     if (viewer && scene) {
@@ -504,12 +490,10 @@ function processViewer(section, process) {
       viewer.setFocus(s.focus || null, s.focus ? placeDrops : null);
     }
   }
-  if (process.some((s) => s.scene && section.scenes?.[s.scene])) {
-    lazyViewer(stage, (v) => { viewer = v; go(step); });
-  }
+  stage.addEventListener("keydown", (e) => { if (e.key === "PageDown") { e.preventDefault(); go(step + 1); } else if (e.key === "PageUp") { e.preventDefault(); go(step - 1); } });
+  lazyViewer(stage, (v) => { viewer = v; go(step); });
   go(0);
-  const panel = el("div", { class: "panel" }, el("div", { class: "bar" }, prev, count, next), name, chips, text, load, el("div", { class: "bar" }, play, el("span")));
-  return el("div", { class: "process" }, el("div", { class: "viewer" }, stage, panel), timeline);
+  return el("div", { class: "process" }, el("div", { class: "viewer" }, stage), timeline);
 }
 
 /* ---------- catalog ---------- */
@@ -662,7 +646,7 @@ function renderHome() {
     el("div", { class: "head" }, el("div", { class: "titles" },
       el("span", { class: "eyebrow" }, "Moggers · 26.3"),
       el("h1", {}, "Справочник сервера"),
-      el("p", { class: "lead" }, "Рецепты, предметы, постройки и правила игровых плагинов сервера. Откройте раздел или найдите нужное через поиск слева."))),
+      el("p", { class: "lead" }, "Как играть на сервере и что умеет каждый плагин. Новичку — раздел «С чего начать», в каждом разделе первая вкладка «Как начать»."))),
     el("div", { class: "home" }, sections.map((s) => el("a", { class: "tile", href: "#" + s.id },
       el("div", { class: "top" }, slot(s.icon), el("h2", {}, s.title)),
       el("p", {}, s.summary),
@@ -868,7 +852,7 @@ function prepare(data) {
   }
 }
 
-fetch("data.json?v=8427698be3", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
+fetch("data.json?v=abf15e8e83", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
   prepare(data);
   nav.replaceChildren(...sections.map((s) => el("li", {}, el("a", { href: "#" + s.id }, slot(s.icon, 26), s.title))));
   buildIndex();

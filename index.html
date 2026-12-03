@@ -267,10 +267,12 @@ a.tag:hover { color: var(--fg); border-color: var(--slot-hi); }
 .rtext { display: grid; gap: 2px; }
 .rtext p { margin: 0; font-size: 14px; color: var(--muted); }
 .rtext p:first-child { color: var(--fg); }
-.rfacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; }
-.rfacts div { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 8px; background: var(--panel-2); border: 1px solid var(--line); font-size: 13px; }
+.rfacts { display: grid; margin: 4px 0 0; font-size: 14px; border: 1px solid var(--line); background: var(--panel-2); }
+.rfacts div { display: grid; grid-template-columns: minmax(120px, 28%) minmax(0, 1fr); gap: 12px; padding: 6px 12px; }
+.rfacts div + div { border-top: 1px solid var(--line); }
 .rfacts dt { color: var(--muted); }
-.rfacts dd { margin: 0; }
+.rfacts dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .rfacts div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .rrel { margin: 0; font-size: 13px; color: var(--muted); }
 .rrel.warn { color: #e59a7a; }
 .shared { margin: 0; max-width: 900px; color: var(--muted); font-size: 14px; }
@@ -328,8 +330,8 @@ dialog.modal .mhead { display: flex; justify-content: space-between; align-items
 </div>
 <dialog class="modal" id="modal"></dialog>
 
-<script>window.HANDBOOK_BUILD = "a2fa855024";</script>
-<script src="viewer.js?v=a2fa855024"></script>
+<script>window.HANDBOOK_BUILD = "3c7ab31c1f";</script>
+<script src="viewer.js?v=3c7ab31c1f"></script>
 <script>
 "use strict";
 const view = document.getElementById("view");
@@ -852,7 +854,7 @@ function prepare(data) {
   }
 }
 
-fetch("data.json?v=a2fa855024", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
+fetch("data.json?v=3c7ab31c1f", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
   prepare(data);
   nav.replaceChildren(...sections.map((s) => el("li", {}, el("a", { href: "#" + s.id }, slot(s.icon, 26), s.title))));
   buildIndex();

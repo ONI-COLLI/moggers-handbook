@@ -330,8 +330,8 @@ dialog.modal .mhead { display: flex; justify-content: space-between; align-items
 </div>
 <dialog class="modal" id="modal"></dialog>
 
-<script>window.HANDBOOK_BUILD = "3c7ab31c1f";</script>
-<script src="viewer.js?v=3c7ab31c1f"></script>
+<script>window.HANDBOOK_BUILD = "084fb0d5bb";</script>
+<script src="viewer.js?v=084fb0d5bb"></script>
 <script>
 "use strict";
 const view = document.getElementById("view");
@@ -854,7 +854,7 @@ function prepare(data) {
   }
 }
 
-fetch("data.json?v=3c7ab31c1f", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
+fetch("data.json?v=084fb0d5bb", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
   prepare(data);
   nav.replaceChildren(...sections.map((s) => el("li", {}, el("a", { href: "#" + s.id }, slot(s.icon, 26), s.title))));
   buildIndex();

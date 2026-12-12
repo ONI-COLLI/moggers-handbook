@@ -112,6 +112,18 @@ tr:hover td { background: #ffffff06; }
 .cellbox .slot { width: 32px; height: 32px; }
 .cellnote { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.crafts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.craft { background: var(--panel); border: 2px solid var(--line); padding: 12px 14px 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.craft h3 { margin: 0; font: 17px/1.2 var(--font-display); letter-spacing: .03em; }
+.craft .station { font-size: 13px; color: var(--muted); }
+.craft .bench { display: flex; align-items: center; gap: 12px; padding: 10px; background: #c6c6c6; border: 2px solid; border-color: #fff #555 #555 #fff; width: max-content; max-width: 100%; }
+.craft .cells { display: grid; grid-template-columns: repeat(3, 40px); gap: 2px; }
+.craft .cells.row { grid-template-columns: repeat(3, 40px); }
+.craft .bench .slot { width: 40px; height: 40px; background-color: #8b8b8b; border-color: #373737 #fff #fff #373737; }
+.craft .bench .out { width: 52px; height: 52px; }
+.craft .arrow { font: 26px/1 var(--font-display); color: #555; }
+.craft ul { margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted); }
+.craft .note { margin: 0; font-size: 14px; }
 .card { background: var(--panel); border: 2px solid var(--line); display: grid; grid-template-rows: auto 1fr; min-width: 0; }
 .card figure { margin: 0; background: #121212; border-bottom: 2px solid var(--line); aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; }
 .card .preview { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 0; border-bottom: 2px solid var(--line); background: radial-gradient(ellipse at 50% 45%, #2a2a2a, #121212 75%); cursor: zoom-in; }
@@ -330,8 +342,8 @@ dialog.modal .mhead { display: flex; justify-content: space-between; align-items
 </div>
 <dialog class="modal" id="modal"></dialog>
 
-<script>window.HANDBOOK_BUILD = "99f282915d";</script>
-<script src="viewer.js?v=99f282915d"></script>
+<script>window.HANDBOOK_BUILD = "df13e6ba67";</script>
+<script src="viewer.js?v=df13e6ba67"></script>
 <script>
 "use strict";
 const view = document.getElementById("view");
@@ -625,6 +637,18 @@ const renderers = {
         item.lines && item.lines.length ? el("ul", {}, item.lines.map((line) => el("li", {}, line))) : null,
         scene ? el("button", { type: "button", class: "btn small", onclick: () => openScene(scene, item.title) }, "Собрать в 3D") : null));
   })),
+  crafting: (block) => el("div", { class: "crafts" }, block.items.map((item) => {
+    const cell = (s) => { const box = slot(s?.icon, 40, s?.count); if (s) box.title = s.text; return box; };
+    const names = new Map();
+    for (const s of item.grid.filter(Boolean)) names.set(s.text, (names.get(s.text) || 0) + 1);
+    const out = slot(item.result.icon, 52, item.result.count); out.classList.add("out"); out.title = item.result.text;
+    return el("article", { class: "craft", "data-search": lower([item.title, item.station, item.note, ...names.keys()].join(" ")) },
+      el("h3", {}, item.title),
+      el("div", { class: "station" }, item.station),
+      el("div", { class: "bench" }, el("div", { class: item.grid.length === 3 ? "cells row" : "cells" }, item.grid.map(cell)), el("span", { class: "arrow", "aria-hidden": "true" }, "→"), out),
+      el("ul", {}, [...names].map(([text, n]) => el("li", {}, n > 1 ? `${n} × ${text}` : text))),
+      item.note ? el("p", { class: "note" }, item.note) : null);
+  })),
   commands: (block) => el("div", { class: "cmds" }, block.items.map((item) => {
     const code = el("code", {}, item.cmd);
     const copy = el("button", { type: "button" }, "копировать");
@@ -669,7 +693,7 @@ function tabsOf(section) {
   };
   section.blocks.forEach((b, i) => {
     if (b.tab) add(b.tab, i);
-    else if (b.kind === "catalog" || b.kind === "grid") add(b.title.replace(/\s+—\s+\d+$/, ""), i);
+    else if (b.kind === "catalog" || b.kind === "grid" || b.kind === "crafting") add(b.title.replace(/\s+—\s+\d+$/, ""), i);
     else if (b.kind === "commands") add("Команды", i, 1000);
     else add("Как играть", i, 500);
   });
@@ -677,7 +701,7 @@ function tabsOf(section) {
   return section._tabs = tabs;
 }
 const tabOfBlock = (section, i) => tabsOf(section).find((t) => t.blocks.includes(i));
-const blockCount = (block) => block.kind === "catalog" ? block.items.length : block.kind === "grid" ? block.items.length : null;
+const blockCount = (block) => ["catalog", "grid", "crafting"].includes(block.kind) ? block.items.length : null;
 
 function renderSection(section, focusBlock) {
   currentSection = section.id;
@@ -854,7 +878,7 @@ function prepare(data) {
   }
 }
 
-fetch("data.json?v=99f282915d", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
+fetch("data.json?v=df13e6ba67", { cache: "no-cache" }).then((r) => r.json()).then((data) => {
   prepare(data);
   nav.replaceChildren(...sections.map((s) => el("li", {}, el("a", { href: "#" + s.id }, slot(s.icon, 26), s.title))));
   buildIndex();

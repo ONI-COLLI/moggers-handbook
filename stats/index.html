@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Статистика · Moggers</title>
+<style>
+  @font-face { font-family: Pixel; src: url(font.otf) format('opentype'); font-display: swap; }
+  :root {
+    --bg: #1b1b1b; --window: #2e2e2e; --well: #1c1c1c; --line: #3a3a3a; --text: #e8e8e8; --muted: #a0a0a0;
+    --yellow: #ffff55; --gold: #ffaa00; --green: #55ff55; --aqua: #55ffff; --red: #ff5555; --purple: #ff55ff; --xp: #80ff20;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.4 Pixel, "Segoe UI", sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+  .shadow { text-shadow: 2px 2px 0 rgba(0,0,0,.6); }
+  .window { background: var(--window); border: 2px solid #000; box-shadow: inset 2px 2px 0 #4e4e4e, inset -2px -2px 0 #161616; padding: 20px; margin-bottom: 20px; }
+  .well { background: var(--well); border: 2px solid; border-color: #0a0a0a #4a4a4a #4a4a4a #0a0a0a; padding: 14px 16px; }
+  h1 { font-size: 32px; margin: 0; font-weight: normal; }
+  h2 { font-size: 16px; font-weight: normal; color: var(--muted); margin: 0 0 10px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .status { color: var(--muted); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 10px; height: 10px; background: var(--green); margin-right: 6px; box-shadow: 0 0 6px var(--green); }
+  .dot.stale { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+  .tile .label { color: var(--muted); font-size: 14px; }
+  .tile .value { font-size: 28px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .ores { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .ore { cursor: pointer; }
+  .ore:hover { outline: 2px solid var(--yellow); }
+  .ore-head { display: flex; align-items: center; gap: 10px; }
+  .ore-swatch { width: 28px; height: 28px; flex: none; border: 2px solid #000; position: relative; background: #7d7d7d; }
+  .ore-swatch::before, .ore-swatch::after { content: ''; position: absolute; width: 8px; height: 8px; background: var(--ore); box-shadow: 10px 10px 0 var(--ore); }
+  .ore-swatch::before { left: 2px; top: 2px; }
+  .ore-swatch::after { left: 12px; top: 2px; box-shadow: -8px 12px 0 var(--ore); }
+  .ore-name { font-size: 16px; }
+  .ore-note { color: var(--muted); font-size: 12px; }
+  .ore-total { font-size: 26px; margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+  .ore ol { list-style: none; margin: 0; padding: 0; }
+  .ore li { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); padding: 1px 0; }
+  .ore li .who { color: var(--text); }
+  .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .board ol { list-style: none; margin: 0; padding: 0; }
+  .board li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; cursor: pointer; }
+  .board li:hover .who { color: var(--yellow); }
+  .board .place { color: var(--muted); width: 22px; display: inline-block; }
+  .board li:nth-child(1) .place { color: var(--gold); }
+  .board .num { color: var(--muted); white-space: nowrap; }
+  .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  input, select { font: inherit; color: var(--text); background: var(--well); border: 2px solid; border-color: #0a0a0a #4a4a4a #4a4a4a #0a0a0a; padding: 6px 10px; }
+  input:focus, select:focus { outline: 2px solid var(--yellow); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: normal; cursor: pointer; user-select: none; }
+  th.sorted { color: var(--yellow); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover td { background: #262626; }
+  tbody tr.selected td { background: #33331a; }
+  .head { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: middle; margin-right: 8px; background: #3c3c3c; }
+  .detail-head { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+  .detail-head img { width: 64px; height: 64px; image-rendering: pixelated; background: #3c3c3c; border: 2px solid #000; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tab { font: inherit; color: var(--text); background: #4b4b4b; border: 2px solid #000; box-shadow: inset 2px 2px 0 #6e6e6e, inset -2px -2px 0 #2a2a2a; padding: 6px 12px; cursor: pointer; }
+  .tab.active { background: #3c7d23; box-shadow: inset 2px 2px 0 #6bbf4a, inset -2px -2px 0 #1f4a12; }
+  .tab .count { color: var(--muted); margin-left: 6px; }
+  .stat-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 24px; }
+  .stat { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .stat .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stat .val { color: var(--yellow); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); padding: 12px 0; }
+  .hint { color: var(--muted); margin-bottom: 10px; }
+  .stat { cursor: pointer; }
+  .stat:hover .name { color: var(--yellow); }
+  .stat.chosen { background: #33331a; }
+  .ranking { margin-bottom: 14px; }
+  .ranking-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .ranking-head h2 { margin: 0; color: var(--yellow); }
+  .ranking ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 24px; }
+  .ranking li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .ranking li:hover .who { color: var(--yellow); }
+  .ranking .place { color: var(--muted); display: inline-block; width: 28px; }
+  .ranking li:nth-child(1) .place { color: var(--gold); }
+  .ranking .val { color: var(--yellow); white-space: nowrap; }
+  .back { color: #e8b04a; text-decoration: none; font-size: 15px; display: inline-block; margin-bottom: 6px; }
+  .back:hover { text-decoration: underline; }
+  .notice { border-color: #521414 #c85050 #c85050 #521414; }
+  .c-yellow { color: var(--yellow); } .c-gold { color: var(--gold); } .c-green { color: var(--green); } .c-aqua { color: var(--aqua); }
+  .c-red { color: var(--red); } .c-purple { color: var(--purple); } .c-xp { color: var(--xp); }
+  @media (max-width: 600px) { h1 { font-size: 24px; } .tile .value { font-size: 22px; } }
+</style>
+</head>
+<body>
+<main>
+  <section class="window">
+    <header>
+      <div>
+        <a class="back" href="../">← Справочник</a>
+        <h1 class="shadow">Статистика сервера</h1>
+        <div class="status" id="server"></div>
+      </div>
+      <div class="status"><span><span class="dot" id="dot"></span><span id="updated">Загрузка…</span></span></div>
+    </header>
+  </section>
+
+  <section class="window" id="notice" hidden><div class="well notice" id="notice-text"></div></section>
+
+  <section class="window">
+    <h2>Всего на сервере</h2>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <section class="window">
+    <h2>Добыча руды · нажми на руду, чтобы увидеть топ-10</h2>
+    <div class="ores" id="ores"></div>
+  </section>
+
+  <section class="window">
+    <h2>Лидеры</h2>
+    <div class="boards" id="boards"></div>
+  </section>
+
+  <section class="window">
+    <h2>Игроки</h2>
+    <div class="toolbar"><input id="search" type="search" placeholder="Поиск игрока" aria-label="Поиск игрока"></div>
+    <div class="well scroll"><table><thead><tr id="columns"></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+
+  <section class="window" id="detail">
+    <div class="detail-head">
+      <img id="detail-head" alt="" hidden>
+      <div>
+        <h1 class="shadow" id="detail-name" style="font-size:24px">Вся статистика</h1>
+        <div class="status" id="detail-sub"></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <select id="who" aria-label="Чья статистика"></select>
+      <input id="filter" type="search" placeholder="Найти: ведро, зомби, прыжки…" aria-label="Поиск по статистике">
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="well ranking" id="ranking" hidden></div>
+    <div class="hint">Нажми на любой показатель, чтобы увидеть, кто в нём лучший на сервере.</div>
+    <div class="well"><div class="stat-list" id="stats"></div></div>
+  </section>
+</main>
+<script>
+const metrics = [
+  { key: 'playTime', label: 'Наиграно', color: 'c-xp', format: 'time' },
+  { key: 'walked', label: 'Пройдено пешком', color: 'c-aqua', format: 'distance' },
+  { key: 'travelled', label: 'Всего в пути', color: 'c-aqua', format: 'distance' },
+  { key: 'mobKills', label: 'Убито мобов', color: 'c-red', format: 'number' },
+  { key: 'playerKills', label: 'Убито игроков', color: 'c-purple', format: 'number' },
+  { key: 'deaths', label: 'Смертей', color: 'c-red', format: 'number' },
+  { key: 'mined', label: 'Добыто блоков', color: 'c-gold', format: 'number' },
+  { key: 'used', label: 'Использовано предметов', color: 'c-aqua', format: 'number' },
+  { key: 'crafted', label: 'Создано предметов', color: 'c-yellow', format: 'number' },
+  { key: 'jumps', label: 'Прыжков', color: 'c-green', format: 'number' },
+];
+const oreList = [
+  { key: 'netherite', label: 'Незерит', note: 'древние обломки', color: '#8a5a4a', text: '#c9a08a' },
+  { key: 'diamond', label: 'Алмазы', color: '#5decf5', text: '#55ffff' },
+  { key: 'emerald', label: 'Изумруды', color: '#17dd62', text: '#55ff55' },
+  { key: 'gold', label: 'Золото', note: 'включая незерскую руду', color: '#fcee4b', text: '#ffaa00' },
+  { key: 'iron', label: 'Железо', color: '#d8af93', text: '#e8e8e8' },
+  { key: 'copper', label: 'Медь', color: '#e77c56', text: '#ff9966' },
+  { key: 'coal', label: 'Уголь', color: '#2b2b2b', text: '#aaaaaa' },
+  { key: 'lapis', label: 'Лазурит', color: '#3555d8', text: '#5555ff' },
+  { key: 'redstone', label: 'Редстоун', color: '#ff0000', text: '#ff5555' },
+  { key: 'quartz', label: 'Кварц', color: '#efe7dd', text: '#ffffff' },
+];
+const columnDefs = [...metrics, { key: 'oreDiamond', label: 'Алмазы', format: 'number' }, { key: 'oreNetherite', label: 'Незерит', format: 'number' }];
+const columns = ['playTime', 'walked', 'mobKills', 'playerKills', 'deaths', 'mined', 'oreDiamond', 'oreNetherite', 'used'];
+const timeKeys = new Set(['play_time', 'play_one_minute', 'time_since_death', 'time_since_rest', 'sneak_time', 'total_world_time']);
+const order = ['custom', 'mined', 'used', 'crafted', 'broken', 'picked_up', 'dropped', 'killed', 'killed_by'];
+const states = { running: ['Сервер работает', 'c-green'], starting: ['Сервер запускается', 'c-yellow'], stopping: ['Сервер останавливается', 'c-yellow'], offline: ['Сервер выключен', 'c-red'] };
+const int = new Intl.NumberFormat('ru-RU');
+const one = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+let data = null;
+let sortKey = 'playTime';
+let selected = 'all';
+let tab = 'custom';
+let ranked = null;
+
+const el = (tag, className, text) => { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; };
+function time(ticks) {
+  const hours = ticks / 20 / 3600;
+  if (hours >= 48) return `${int.format(Math.floor(hours / 24))} д ${Math.floor(hours % 24)} ч`;
+  if (hours >= 1) return `${one.format(hours)} ч`;
+  return `${int.format(Math.round(ticks / 20 / 60))} мин`;
+}
+const distance = cm => cm >= 100_000_000 ? `${int.format(Math.round(cm / 100000))} км`
+  : cm >= 100000 ? `${one.format(cm / 100000)} км` : `${int.format(Math.round(cm / 100))} м`;
+const format = (kind, value) => kind === 'time' ? time(value) : kind === 'distance' ? distance(value) : int.format(value);
+function statFormat(category, key, value) {
+  if (category !== 'custom') return int.format(value);
+  if (key.endsWith('_one_cm')) return distance(value);
+  if (timeKeys.has(key)) return time(value);
+  if (key.startsWith('damage_')) return `${one.format(value / 20)} ❤`;
+  return int.format(value);
+}
+// By name: servers with their own login use offline UUIDs, which skin services do not know.
+const head = player => `https://mc-heads.net/avatar/${encodeURIComponent(player.name)}/64`;
+const ago = ms => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s} с назад` : s < 5400 ? `${Math.round(s / 60)} мин назад` : `${Math.round(s / 3600)} ч назад`; };
+
+function totals() {
+  const sum = {};
+  for (const metric of metrics) sum[metric.key] = data.players.reduce((total, player) => total + player.summary[metric.key], 0);
+  return sum;
+}
+function combined() {
+  const stats = {};
+  for (const player of data.players) for (const [category, values] of Object.entries(player.stats)) {
+    stats[category] ??= {};
+    for (const [key, value] of Object.entries(values)) stats[category][key] = (stats[category][key] ?? 0) + value;
+  }
+  return stats;
+}
+
+function renderHeader() {
+  const fresh = data.updated && Date.now() - data.updated < 40 * 60 * 1000;
+  document.getElementById('dot').className = fresh ? 'dot' : 'dot stale';
+  document.getElementById('updated').textContent = data.updated ? `Обновлено ${ago(data.updated)}` : 'Ещё не обновлялось';
+  const server = document.getElementById('server');
+  server.replaceChildren(el('span', '', `Игроков в статистике: ${int.format(data.players.length)}`));
+  if (data.server) {
+    const [label, color] = states[data.server.state] ?? [`Сервер: ${data.server.state}`, ''];
+    server.append(el('span', color, label));
+  }
+  document.getElementById('notice').hidden = !data.error;
+  document.getElementById('notice-text').textContent = data.error ? `Не удалось обновить статистику: ${data.error}` : '';
+}
+
+function renderTiles() {
+  const sum = totals();
+  document.getElementById('tiles').replaceChildren(...metrics.map(metric => {
+    const tile = el('div', 'well tile');
+    tile.append(el('div', 'label', metric.label), el('div', `value shadow ${metric.color}`, format(metric.format, sum[metric.key])));
+    return tile;
+  }));
+}
+
+function renderOres() {
+  document.getElementById('ores').replaceChildren(...oreList.map(ore => {
+    const card = el('div', 'well ore');
+    const swatch = el('div', 'ore-swatch');
+    swatch.style.setProperty('--ore', ore.color);
+    const title = el('div');
+    title.append(el('div', 'ore-name shadow', ore.label));
+    if (ore.note) title.append(el('div', 'ore-note', ore.note));
+    const head = el('div', 'ore-head');
+    head.append(swatch, title);
+    const total = data.players.reduce((sum, player) => sum + player.summary.ores[ore.key], 0);
+    const value = el('div', 'ore-total shadow', int.format(total));
+    value.style.color = ore.text;
+    const list = el('ol');
+    const top = [...data.players].filter(player => player.summary.ores[ore.key] > 0)
+      .sort((a, b) => b.summary.ores[ore.key] - a.summary.ores[ore.key]).slice(0, 3);
+    top.forEach((player, index) => {
+      const row = el('li');
+      const who = el('span', 'who', `${index + 1}. ${player.name}`);
+      row.append(who, el('span', '', int.format(player.summary.ores[ore.key])));
+      list.append(row);
+    });
+    if (!top.length) list.append(el('li', '', 'Пока никто не добыл'));
+    card.append(head, value, list);
+    card.onclick = () => {
+      ranked = { id: `ore/${ore.key}`, title: `Добыто: ${ore.label}${ore.note ? ` (${ore.note})` : ''}`, value: player => player.summary.ores[ore.key], format: v => int.format(v) };
+      renderDetail();
+      document.getElementById('ranking').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+    return card;
+  }));
+}
+
+function renderBoards() {
+  document.getElementById('boards').replaceChildren(...metrics.map(metric => {
+    const board = el('div', 'well board');
+    board.append(el('h2', metric.color, metric.label));
+    const list = el('ol');
+    const top = [...data.players].filter(player => player.summary[metric.key] > 0).sort((a, b) => b.summary[metric.key] - a.summary[metric.key]).slice(0, 5);
+    if (!top.length) list.append(el('li', 'empty', 'Пока никого'));
+    top.forEach((player, index) => {
+      const row = el('li');
+      const who = el('span', 'who');
+      who.append(el('span', 'place', String(index + 1)), document.createTextNode(player.name));
+      row.append(who, el('span', 'num', format(metric.format, player.summary[metric.key])));
+      row.onclick = () => select(player.uuid, true);
+      list.append(row);
+    });
+    board.append(list);
+    return board;
+  }));
+}
+
+function renderTable() {
+  document.getElementById('columns').replaceChildren(el('th', '', 'Игрок'), ...columns.map(key => {
+    const th = el('th', key === sortKey ? 'sorted' : '', columnDefs.find(item => item.key === key).label);
+    th.onclick = () => { sortKey = key; renderTable(); };
+    return th;
+  }));
+  const query = document.getElementById('search').value.trim().toLowerCase();
+  const players = data.players.filter(player => player.name.toLowerCase().includes(query))
+    .sort((a, b) => b.summary[sortKey] - a.summary[sortKey] || a.name.localeCompare(b.name));
+  const body = document.getElementById('rows');
+  if (!players.length) {
+    const tr = el('tr');
+    const td = el('td', 'empty', data.players.length ? 'Никого не нашлось' : 'Статистики пока нет');
+    td.colSpan = columns.length + 1;
+    tr.append(td);
+    body.replaceChildren(tr);
+    return;
+  }
+  body.replaceChildren(...players.map(player => {
+    const tr = el('tr', player.uuid === selected ? 'selected' : '');
+    const name = el('td');
+    const img = el('img', 'head');
+    img.src = head(player); img.alt = ''; img.loading = 'lazy';
+    name.append(img, document.createTextNode(player.name));
+    tr.append(name, ...columns.map(key => el('td', '', format(columnDefs.find(item => item.key === key).format, player.summary[key]))));
+    tr.onclick = () => select(player.uuid, true);
+    return tr;
+  }));
+}
+
+function renderDetail() {
+  const who = document.getElementById('who');
+  const options = [['all', 'Весь сервер'], ...[...data.players].sort((a, b) => a.name.localeCompare(b.name)).map(player => [player.uuid, player.name])];
+  who.replaceChildren(...options.map(([value, label]) => { const option = el('option', '', label); option.value = value; return option; }));
+  if (!options.some(([value]) => value === selected)) selected = 'all';
+  who.value = selected;
+  const player = data.players.find(item => item.uuid === selected);
+  const stats = player ? player.stats : combined();
+  document.getElementById('detail-name').textContent = player ? player.name : 'Весь сервер';
+  const image = document.getElementById('detail-head');
+  image.hidden = !player;
+  if (player) image.src = head(player);
+  const keys = Object.values(stats).reduce((total, values) => total + Object.keys(values).length, 0);
+  document.getElementById('detail-sub').textContent = `Показателей: ${int.format(keys)}`;
+
+  const categories = Object.keys(stats).sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
+  if (!categories.includes(tab)) tab = categories[0] ?? 'custom';
+  document.getElementById('tabs').replaceChildren(...categories.map(category => {
+    const button = el('button', `tab${category === tab ? ' active' : ''}`, data.categories[category] ?? category);
+    button.append(el('span', 'count', int.format(Object.keys(stats[category]).length)));
+    button.onclick = () => { tab = category; renderDetail(); };
+    return button;
+  }));
+
+  const filter = document.getElementById('filter').value.trim().toLowerCase();
+  const searchAll = filter.length > 0;
+  const rows = [];
+  for (const category of searchAll ? categories : [tab]) {
+    for (const [key, value] of Object.entries(stats[category] ?? {})) {
+      const label = data.labels[`${category}/${key}`] ?? key;
+      if (searchAll && !label.toLowerCase().includes(filter) && !key.includes(filter)) continue;
+      rows.push({ category, key, value, label: searchAll && category !== 'custom' ? `${data.categories[category] ?? category}: ${label}` : label });
+    }
+  }
+  rows.sort((a, b) => b.value - a.value);
+  renderRanking();
+  const list = document.getElementById('stats');
+  if (!rows.length) { list.replaceChildren(el('div', 'empty', 'Ничего не нашлось')); return; }
+  list.replaceChildren(...rows.map(row => {
+    const chosen = ranked && ranked.id === `${row.category}/${row.key}`;
+    const item = el('div', `stat${chosen ? ' chosen' : ''}`);
+    item.title = 'Кто лучший в этом показателе';
+    item.append(el('span', 'name', row.label), el('span', 'val', statFormat(row.category, row.key, row.value)));
+    item.onclick = () => {
+      const label = data.labels[`${row.category}/${row.key}`] ?? row.key;
+      ranked = {
+        id: `${row.category}/${row.key}`,
+        title: row.category === 'custom' ? label : `${data.categories[row.category] ?? row.category}: ${label}`,
+        value: player => player.stats[row.category]?.[row.key] ?? 0,
+        format: value => statFormat(row.category, row.key, value),
+      };
+      renderDetail(); document.getElementById('ranking').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    return item;
+  }));
+}
+
+/** Top players for one statistic, shown above the list. */
+function renderRanking() {
+  const box = document.getElementById('ranking');
+  box.hidden = !ranked;
+  if (!ranked) return;
+  const top = data.players.map(player => ({ player, value: ranked.value(player) }))
+    .filter(row => row.value > 0).sort((a, b) => b.value - a.value).slice(0, 10);
+  const head = el('div', 'ranking-head');
+  const close = el('button', 'tab', 'Закрыть');
+  close.onclick = () => { ranked = null; renderDetail(); };
+  head.append(el('h2', '', `Лучшие: ${ranked.title}`), close);
+  const list = el('ol');
+  top.forEach((row, index) => {
+    const item = el('li');
+    const who = el('span', 'who');
+    who.append(el('span', 'place', String(index + 1)), document.createTextNode(row.player.name));
+    item.append(who, el('span', 'val', ranked.format(row.value)));
+    item.onclick = () => select(row.player.uuid, true);
+    list.append(item);
+  });
+  if (!top.length) list.append(el('li', 'empty', 'Ни у кого нет этого показателя'));
+  box.replaceChildren(head, list);
+}
+
+function select(uuid, scroll) {
+  selected = uuid;
+  renderTable();
+  renderDetail();
+  if (scroll) document.getElementById('detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+function render() {
+  for (const player of data.players) {
+    player.summary.oreDiamond = player.summary.ores.diamond;
+    player.summary.oreNetherite = player.summary.ores.netherite;
+  }
+  renderHeader(); renderTiles(); renderOres(); renderBoards(); renderTable(); renderDetail();
+}
+
+async function load() {
+  try {
+    // Published by .github/workflows/stats.yml to the stats-data branch; stats.json next to the page is for local tests.
+    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+    const url = local ? 'stats.json' : `https://raw.githubusercontent.com/oni-colli/moggers-handbook/stats-data/stats.json?v=${Math.floor(Date.now() / 60000)}`;
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error(response.status);
+    data = await response.json();
+    render();
+  } catch {
+    document.getElementById('updated').textContent = data ? 'Не удалось обновить, показаны прошлые данные' : 'Статистика ещё не опубликована';
+    document.getElementById('dot').className = 'dot stale';
+  }
+  setTimeout(load, 60_000);
+}
+
+document.getElementById('search').oninput = () => data && renderTable();
+document.getElementById('filter').oninput = () => data && renderDetail();
+document.getElementById('who').onchange = event => select(event.target.value, false);
+setInterval(() => data && renderHeader(), 5000);
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+# Collects player statistics from the server panel and publishes stats.json to the stats-data branch,
+# which stats/index.html reads. The branch keeps a single commit, so main's history stays clean.
+# Needs the repository secret PTERO_API_KEY (a client API key from the panel, starts with ptlc_).
+name: Статистика игроков
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stats
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/stats
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Russian names and already downloaded player files, so each run reads only what changed.
+      - uses: actions/cache@v4
+        with:
+          path: .stats-cache
+          key: stats-${{ github.run_id }}
+          restore-keys: stats-
+
+      - name: Собрать статистику
+        env:
+          PTERO_API_KEY: ${{ secrets.PTERO_API_KEY }}
+          PTERO_SERVER: 76ba457c
+          PTERO_URL: https://mgr.hosting-minecraft.pro
+        run: node .github/stats/build.mjs out/stats.json .stats-cache
+
+      - name: Опубликовать в ветку stats-data
+        working-directory: out
+        run: |
+          git init -q -b stats-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats.json
+          git commit -q -m "Статистика $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" stats-data

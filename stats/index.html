@@ -29,10 +29,7 @@
   .ore { cursor: pointer; }
   .ore:hover { outline: 2px solid var(--yellow); }
   .ore-head { display: flex; align-items: center; gap: 10px; }
-  .ore-swatch { width: 28px; height: 28px; flex: none; border: 2px solid #000; position: relative; background: #7d7d7d; }
-  .ore-swatch::before, .ore-swatch::after { content: ''; position: absolute; width: 8px; height: 8px; background: var(--ore); box-shadow: 10px 10px 0 var(--ore); }
-  .ore-swatch::before { left: 2px; top: 2px; }
-  .ore-swatch::after { left: 12px; top: 2px; box-shadow: -8px 12px 0 var(--ore); }
+  .ore-icon { width: 32px; height: 32px; flex: none; image-rendering: pixelated; }
   .ore-name { font-size: 16px; }
   .ore-note { color: var(--muted); font-size: 12px; }
   .ore-total { font-size: 26px; margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
@@ -246,8 +243,9 @@ function renderTiles() {
 function renderOres() {
   document.getElementById('ores').replaceChildren(...oreList.map(ore => {
     const card = el('div', 'well ore');
-    const swatch = el('div', 'ore-swatch');
-    swatch.style.setProperty('--ore', ore.color);
+    const swatch = el('img', 'ore-icon');
+    swatch.src = `ores/${ore.key}.png`;
+    swatch.alt = '';
     const title = el('div');
     title.append(el('div', 'ore-name shadow', ore.label));
     if (ore.note) title.append(el('div', 'ore-note', ore.note));

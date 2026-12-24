@@ -339,7 +339,7 @@ dialog.modal .mhead { display: flex; justify-content: space-between; align-items
       <ul class="results" id="results" role="listbox" hidden></ul>
     </div>
     <ul class="nav" id="nav"></ul>
-    <ul class="nav extra"><li><a href="stats/">Статистика игроков</a></li><li><a href="year/">Итоги 2026</a></li></ul>
+    <ul class="nav extra"><li><a href="stats/">Статистика игроков</a></li></ul>
   </aside>
   <main class="main"><div class="wrap" id="view"><p class="status">Загружаем справочник…</p></div></main>
 </div>
@@ -889,5 +889,4 @@ fetch("data.json?v=cdad90c94e", { cache: "no-cache" }).then((r) => r.json()).the
 }).catch((error) => { console.error(error); view.replaceChildren(el("p", { class: "status" }, "Не удалось загрузить данные справочника. Обновите страницу.")); });
 addEventListener("hashchange", route);
 </script>
-<script src="year/invite.js"></script>
 </html>
